@@ -182,12 +182,12 @@
     <div class="key-box" id="keyDisplay"></div>
 
     <!-- Main Action Button -->
-    <button class="btn" id="actionBtn" onclick="handleStep()">Start Checkpoint 1 (30s)</button>
+    <button class="btn" id="actionBtn" onclick="handleStep()">Start Checkpoint 1 (5s)</button>
   </div>
 
   <script>
     const TOTAL_STEPS = 5;
-    const STEP_DURATION = 30; // Seconds per step
+    const STEP_DURATION = 5; // Changed to 5 seconds per step
     const KEY_LIFESPAN = 24 * 60 * 60 * 1000; // 24 Hours in milliseconds
 
     let currentStep = 1;
@@ -306,5 +306,4 @@
     }
   </script>
 </body>
-  </html>
-  
+</html>
