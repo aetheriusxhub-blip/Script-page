@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>24-Hour Key Portal</title>
+  <style>
+    :root {
+      --bg-color: #0f172a;
+      --card-bg: #1e293b;
+      --accent-color: #3b82f6;
+      --accent-hover: #2563eb;
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --border-color: #334155;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    }
+
+    body {
+      background-color: var(--bg-color);
+      color: var(--text-main);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      padding: 1rem;
+    }
+
+    .portal-card {
+      background-color: var(--card-bg);
+      border: 1px solid var(--border-color);
+      border-radius: 16px;
+      padding: 2.5rem;
+      max-width: 480px;
+      width: 100%;
+      text-align: center;
+      box-shadow: 0 10px 30px -5px rgba(0, 0, 0, 0.4);
+    }
+
+    h1 {
+      font-size: 1.6rem;
+      margin-bottom: 0.5rem;
+    }
+
+    p {
+      color: var(--text-muted);
+      font-size: 0.95rem;
+      margin-bottom: 1.5rem;
+      line-height: 1.5;
+    }
+
+    /* Step Indicators */
+    .steps-container {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 1.5rem;
+    }
+
+    .step-dot {
+      width: 18%;
+      height: 6px;
+      background-color: var(--border-color);
+      border-radius: 3px;
+      transition: background-color 0.3s ease;
+    }
+
+    .step-dot.active {
+      background-color: var(--accent-color);
+    }
+
+    /* Overall Progress Bar */
+    .progress-bar-wrap {
+      background-color: var(--border-color);
+      border-radius: 8px;
+      height: 8px;
+      width: 100%;
+      overflow: hidden;
+      margin-bottom: 1.5rem;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background-color: var(--accent-color);
+      transition: width 0.3s ease;
+    }
+
+    /* Timer Animation Bar */
+    .timer-wrap {
+      display: none;
+      background-color: #020617;
+      border-radius: 6px;
+      height: 6px;
+      width: 100%;
+      overflow: hidden;
+      margin-bottom: 1rem;
+    }
+
+    .timer-fill {
+      height: 100%;
+      width: 0%;
+      background-color: #60a5fa;
+      transition: width 1s linear;
+    }
+
+    /* Action Button */
+    .btn {
+      width: 100%;
+      padding: 0.9rem;
+      background-color: var(--accent-color);
+      color: #ffffff;
+      border: none;
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 1rem;
+      cursor: pointer;
+      transition: background-color 0.2s, transform 0.1s;
+    }
+
+    .btn:hover:not(:disabled) {
+      background-color: var(--accent-hover);
+    }
+
+    .btn:active:not(:disabled) {
+      transform: scale(0.98);
+    }
+
+    .btn:disabled {
+      background-color: #475569;
+      cursor: not-allowed;
+      opacity: 0.8;
+    }
+
+    /* Key Display Box */
+    .key-box {
+      display: none;
+      background-color: #020617;
+      border: 1px dashed var(--accent-color);
+      padding: 1.2rem;
+      border-radius: 8px;
+      font-family: monospace;
+      font-size: 1.3rem;
+      color: #60a5fa;
+      margin: 1.5rem 0;
+      word-break: break-all;
+      user-select: all;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="portal-card">
+    <h1 id="title">Access Verification</h1>
+    <p id="description">Complete all 5 checkpoints to unlock your 24-hour key.</p>
+
+    <!-- Step Indicators -->
+    <div class="steps-container">
+      <div class="step-dot active"></div>
+      <div class="step-dot"></div>
+      <div class="step-dot"></div>
+      <div class="step-dot"></div>
+      <div class="step-dot"></div>
+    </div>
+
+    <!-- Overall Progress -->
+    <div class="progress-bar-wrap">
+      <div class="progress-fill" id="overallProgress"></div>
+    </div>
+
+    <!-- Active Step Timer Progress -->
+    <div class="timer-wrap" id="timerWrap">
+      <div class="timer-fill" id="timerFill"></div>
+    </div>
+
+    <!-- Final Key Display -->
+    <div class="key-box" id="keyDisplay"></div>
+
+    <!-- Main Action Button -->
+    <button class="btn" id="actionBtn" onclick="handleStep()">Start Checkpoint 1 (5s)</button>
+  </div>
+
+  <script>
+    const TOTAL_STEPS = 5;
+    const STEP_DURATION = 5; // Changed to 5 seconds per step
+    const KEY_LIFESPAN = 24 * 60 * 60 * 1000; // 24 Hours in milliseconds
+
+    let currentStep = 1;
+    let timer = null;
+
+    const actionBtn = document.getElementById('actionBtn');
+    const overallProgress = document.getElementById('overallProgress');
+    const timerWrap = document.getElementById('timerWrap');
+    const timerFill = document.getElementById('timerFill');
+    const title = document.getElementById('title');
+    const description = document.getElementById('description');
+    const keyDisplay = document.getElementById('keyDisplay');
+    const dots = document.querySelectorAll('.step-dot');
+
+    // Check if player has an active key on load
+    window.addEventListener('DOMContentLoaded', checkExistingKey);
+
+    function checkExistingKey() {
+      const savedKeyData = localStorage.getItem('game_key_data');
+      if (savedKeyData) {
+        const { key, expiresAt } = JSON.parse(savedKeyData);
+        const now = Date.now();
+
+        if (now < expiresAt) {
+          // Key is still valid
+          showCompletedState(key, expiresAt - now);
+        } else {
+          // Key expired — reset
+          localStorage.removeItem('game_key_data');
+        }
+      }
+    }
+
+    function handleStep() {
+      if (currentStep <= TOTAL_STEPS) {
+        startTimer();
+      }
+    }
+
+    function startTimer() {
+      actionBtn.disabled = true;
+      timerWrap.style.display = 'block';
+      
+      let secondsRemaining = STEP_DURATION;
+      updateTimerUI(secondsRemaining);
+
+      timer = setInterval(() => {
+        secondsRemaining--;
+        updateTimerUI(secondsRemaining);
+
+        if (secondsRemaining <= 0) {
+          clearInterval(timer);
+          timerWrap.style.display = 'none';
+          advanceStep();
+        }
+      }, 1000);
+    }
+
+    function updateTimerUI(seconds) {
+      actionBtn.innerText = `Verifying Step ${currentStep}... (${seconds}s remaining)`;
+      const percentPassed = ((STEP_DURATION - seconds) / STEP_DURATION) * 100;
+      timerFill.style.width = `${percentPassed}%`;
+    }
+
+    function advanceStep() {
+      currentStep++;
+      updateProgressUI();
+
+      if (currentStep > TOTAL_STEPS) {
+        generateKey();
+      } else {
+        actionBtn.disabled = false;
+        timerFill.style.width = '0%';
+        actionBtn.innerText = `Start Checkpoint ${currentStep} (${STEP_DURATION}s)`;
+      }
+    }
+
+    function updateProgressUI() {
+      // Overall Bar
+      const percent = ((currentStep - 1) / TOTAL_STEPS) * 100;
+      overallProgress.style.width = `${percent}%`;
+
+      // Dots
+      dots.forEach((dot, idx) => {
+        if (idx < currentStep) {
+          dot.classList.add('active');
+        }
+      });
+    }
+
+    function generateKey() {
+      // Generate pseudo-random key
+      const randomKey = 'KEY-' + Math.random().toString(36).substring(2, 10).toUpperCase() + '-' + Date.now().toString().slice(-4);
+      const expiresAt = Date.now() + KEY_LIFESPAN;
+
+      // Store key in local storage
+      localStorage.setItem('game_key_data', JSON.stringify({ key: randomKey, expiresAt }));
+
+      showCompletedState(randomKey, KEY_LIFESPAN);
+    }
+
+    function showCompletedState(key, remainingMs) {
+      overallProgress.style.width = '100%';
+      dots.forEach(dot => dot.classList.add('active'));
+      timerWrap.style.display = 'none';
+
+      title.innerText = 'Key Unlocked!';
+      description.innerText = 'Your 24-hour key is ready. It will automatically reset in 24 hours.';
+
+      keyDisplay.innerText = key;
+      keyDisplay.style.display = 'block';
+
+      const hoursLeft = Math.ceil(remainingMs / (1000 * 60 * 60));
+      actionBtn.innerText = `Active Key (${hoursLeft} Hours Remaining)`;
+      actionBtn.disabled = true;
+    }
+  </script>
+</body>
+</html>
